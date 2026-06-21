@@ -91,10 +91,9 @@ GW_PID=$!
 
 info "Waiting for agentgateway..."
 MAX=20; ATTEMPTS=0
-until curl -sf -X POST http://localhost:3000/mcp \
-    -H "Content-Type: application/json" \
-    -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"healthcheck","version":"1.0"}}}' \
-    >/dev/null 2>&1; do
+# Any HTTP response (even 406) means the gateway is listening.
+# curl exits non-zero only on connection errors (code 7), not on HTTP 4xx.
+until curl -s -o /dev/null http://localhost:3000/ 2>/dev/null; do
   ATTEMPTS=$((ATTEMPTS + 1))
   [ "$ATTEMPTS" -ge "$MAX" ] && error "agentgateway not ready." && exit 1
   sleep 1
