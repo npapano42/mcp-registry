@@ -1,0 +1,16 @@
+[
+  {
+    "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+    "name": "io.example/weather-mcp",
+    "title": "Weather MCP Server (via agentgateway)",
+    "description": "Real-time weather data routed through the agentgateway proxy.",
+    "version": "0.1.0",
+    "packages": [],
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "http://localhost:3000/mcp"
+      }
+    ]
+  }
+]

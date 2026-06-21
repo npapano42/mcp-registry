@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+*.profraw
+*.profdata
+uv.lock
+registry/.env.registry
+registry/seed/weather-server.json.bak

@@ -1,0 +1,14 @@
+[project]
+name = "weather-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "agent-framework>=1.0",
+    "agent-framework-anthropic",
+    "mcp",
+    "httpx",
+    "python-dotenv",
+]
+
+[tool.uv]
+prerelease = "allow"

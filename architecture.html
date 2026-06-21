@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Registry Demo — Architecture</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3a;
+      --accent: #6c8fff;
+      --accent2: #a78bfa;
+      --green: #34d399;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --font: 'SF Mono', 'Fira Code', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+    h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+    .tabs {
+      display: flex; gap: 0.5rem; margin-bottom: 1.5rem;
+    }
+    .tab {
+      padding: 0.5rem 1.25rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .tab:hover:not(.active) { border-color: var(--accent); color: var(--text); }
+
+    /* ── Diagram ── */
+    .diagram-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; max-width: 860px; display: block; margin: 0 auto; }
+
+    /* ── Validation ── */
+    .validation {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .validation h2 { font-size: 1rem; margin-bottom: 1rem; }
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .service-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .service-card .label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+    .service-card .url {
+      font-family: var(--font);
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+    }
+    .status-line {
+      display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
+    }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+      background: var(--muted);
+    }
+    .dot.up   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot.down { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    .dot.checking { background: var(--yellow); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.4 } }
+
+    .check-btn {
+      padding: 0.55rem 1.25rem;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: opacity 0.15s;
+    }
+    .check-btn:hover { opacity: 0.85; }
+    .check-btn:disabled { opacity: 0.5; cursor: default; }
+
+    /* ── Registry result ── */
+    .registry-result {
+      margin-top: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: var(--font);
+      font-size: 0.8rem;
+      display: none;
+    }
+    .registry-result.visible { display: block; }
+    .json-key   { color: var(--accent2); }
+    .json-str   { color: var(--green); }
+
+    /* ── Command snippets ── */
+    .commands {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .commands h2 { font-size: 1rem; margin-bottom: 1rem; }
+    .cmd-row {
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .cmd-label {
+      font-size: 0.75rem; color: var(--muted); min-width: 110px; padding-top: 0.1rem;
+    }
+    code {
+      font-family: var(--font);
+      font-size: 0.8rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.3rem 0.6rem;
+      flex: 1;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    code:hover { border-color: var(--accent); }
+    .copied { color: var(--green); font-size: 0.7rem; min-width: 3rem; }
+
+    .phase-hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>MCP Registry Demo</h1>
+  <p class="subtitle">Microsoft Agent Framework · self-hosted MCP registry · agentgateway</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchPhase(1)">Phase 1 — Direct</button>
+    <button class="tab" onclick="switchPhase(2)">Phase 2 — Gateway</button>
+  </div>
+
+  <!-- ───────────── PHASE 1 DIAGRAM ───────────── -->
+  <div class="diagram-wrap" id="diagram-p1">
+    <svg viewBox="0 0 820 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+          <polygon points="0 0, 8 3.5, 0 7" fill="#6c8fff" opacity="0.8"/>
+        </marker>
+        <marker id="arr-back" markerWidth="8" markerHeight="8" refX="1" refY="3.5" orient="auto">
+          <polygon points="8 0, 0 3.5, 8 7" fill="#a78bfa" opacity="0.7"/>
+        </marker>
+      </defs>
+
+      <!-- Agent box -->
+      <rect x="20" y="80" width="160" height="100" rx="10" fill="#1a1d27" stroke="#6c8fff" stroke-width="1.5"/>
+      <text x="100" y="116" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Agent</text>
+      <text x="100" y="134" text-anchor="middle" fill="#64748b" font-size="10">MS Agent Framework</text>
+      <text x="100" y="150" text-anchor="middle" fill="#a78bfa" font-size="10">🛠 days_until (native)</text>
+      <text x="100" y="165" text-anchor="middle" fill="#a78bfa" font-size="10">🌤 get_weather (MCP)</text>
+
+      <!-- Registry box -->
+      <rect x="330" y="20" width="160" height="80" rx="10" fill="#1a1d27" stroke="#34d399" stroke-width="1.5"/>
+      <text x="410" y="52" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">MCP Registry</text>
+      <text x="410" y="70" text-anchor="middle" fill="#64748b" font-size="10">localhost:8080</text>
+      <text x="410" y="86" text-anchor="middle" fill="#34d399" font-size="10">GET /v0/servers</text>
+
+      <!-- MCP Server box -->
+      <rect x="630" y="80" width="170" height="100" rx="10" fill="#1a1d27" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="715" y="116" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Weather MCP</text>
+      <text x="715" y="134" text-anchor="middle" fill="#64748b" font-size="10">localhost:8000/mcp</text>
+      <text x="715" y="150" text-anchor="middle" fill="#a78bfa" font-size="10">FastMCP · Streamable HTTP</text>
+      <text x="715" y="165" text-anchor="middle" fill="#64748b" font-size="10">open-meteo API</text>
+
+      <!-- Agent → Registry (resolve URL) -->
+      <line x1="180" y1="95" x2="330" y2="60" stroke="#6c8fff" stroke-width="1.5" marker-end="url(#arr)" opacity="0.7" stroke-dasharray="5,3"/>
+      <text x="255" y="63" text-anchor="middle" fill="#6c8fff" font-size="9">1 · resolve URL</text>
+
+      <!-- Registry → Agent (URL back) -->
+      <line x1="330" y1="75" x2="180" y2="108" stroke="#a78bfa" stroke-width="1" marker-end="url(#arr-back)" opacity="0.5" stroke-dasharray="3,3"/>
+      <text x="255" y="98" text-anchor="middle" fill="#a78bfa" font-size="9">remotes[0].url</text>
+
+      <!-- Agent → MCP Server (tool call) -->
+      <line x1="180" y1="140" x2="630" y2="140" stroke="#6c8fff" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="405" y="130" text-anchor="middle" fill="#6c8fff" font-size="10" font-weight="600">2 · get_weather("Paris")</text>
+
+      <!-- MCP Server → Agent (response) -->
+      <line x1="630" y1="155" x2="180" y2="155" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arr-back)" opacity="0.7"/>
+      <text x="405" y="170" text-anchor="middle" fill="#a78bfa" font-size="9">weather result</text>
+
+      <!-- Legend bottom -->
+      <text x="20" y="230" fill="#64748b" font-size="10">
+        Agent calls <tspan fill="#a78bfa">days_until</tspan> natively → calls <tspan fill="#a78bfa">get_weather</tspan> via MCP → answers the prompt.
+      </text>
+    </svg>
+  </div>
+
+  <!-- ───────────── PHASE 2 DIAGRAM ───────────── -->
+  <div class="diagram-wrap phase-hidden" id="diagram-p2">
+    <svg viewBox="0 0 880 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+          <polygon points="0 0, 8 3.5, 0 7" fill="#6c8fff" opacity="0.8"/>
+        </marker>
+        <marker id="arr2-back" markerWidth="8" markerHeight="8" refX="1" refY="3.5" orient="auto">
+          <polygon points="8 0, 0 3.5, 8 7" fill="#a78bfa" opacity="0.7"/>
+        </marker>
+      </defs>
+
+      <!-- Agent -->
+      <rect x="10" y="90" width="150" height="100" rx="10" fill="#1a1d27" stroke="#6c8fff" stroke-width="1.5"/>
+      <text x="85" y="124" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Agent</text>
+      <text x="85" y="142" text-anchor="middle" fill="#64748b" font-size="10">MS Agent Framework</text>
+      <text x="85" y="158" text-anchor="middle" fill="#a78bfa" font-size="10">days_until · get_weather</text>
+
+      <!-- Registry -->
+      <rect x="230" y="20" width="160" height="80" rx="10" fill="#1a1d27" stroke="#34d399" stroke-width="1.5"/>
+      <text x="310" y="52" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">MCP Registry</text>
+      <text x="310" y="70" text-anchor="middle" fill="#64748b" font-size="10">localhost:8080</text>
+      <text x="310" y="86" text-anchor="middle" fill="#fbbf24" font-size="10">→ returns :3000 (gateway)</text>
+
+      <!-- Gateway -->
+      <rect x="460" y="90" width="160" height="100" rx="10" fill="#1a1d27" stroke="#fbbf24" stroke-width="2"/>
+      <text x="540" y="122" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">agentgateway</text>
+      <text x="540" y="140" text-anchor="middle" fill="#64748b" font-size="10">localhost:3000/mcp</text>
+      <text x="540" y="156" text-anchor="middle" fill="#fbbf24" font-size="10">proxy · observe · secure</text>
+      <text x="540" y="175" text-anchor="middle" fill="#64748b" font-size="9">agent never reaches :8000</text>
+
+      <!-- MCP Server -->
+      <rect x="700" y="90" width="170" height="100" rx="10" fill="#1a1d27" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="785" y="124" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Weather MCP</text>
+      <text x="785" y="142" text-anchor="middle" fill="#64748b" font-size="10">localhost:8000/mcp</text>
+      <text x="785" y="158" text-anchor="middle" fill="#a78bfa" font-size="10">FastMCP · open-meteo</text>
+
+      <!-- Gateway → Registry (at startup: config discovery) -->
+      <line x1="460" y1="110" x2="390" y2="70" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arr2)" opacity="0.7" stroke-dasharray="5,3"/>
+      <text x="430" y="78" text-anchor="middle" fill="#fbbf24" font-size="9">0 · startup: discover backends</text>
+      <!-- Registry → Gateway (URL list) -->
+      <line x1="390" y1="82" x2="460" y2="122" stroke="#fbbf24" stroke-width="1" marker-end="url(#arr2)" opacity="0.5" stroke-dasharray="3,3"/>
+      <text x="422" y="108" text-anchor="middle" fill="#fbbf24" font-size="9">remotes[].url</text>
+
+      <!-- Agent → Gateway (fixed URL, no registry lookup) -->
+      <line x1="160" y1="140" x2="460" y2="140" stroke="#6c8fff" stroke-width="2" marker-end="url(#arr2)"/>
+      <text x="310" y="130" text-anchor="middle" fill="#6c8fff" font-size="10" font-weight="600">1 · get_weather (fixed :3000)</text>
+
+      <!-- Gateway → MCP Server -->
+      <line x1="620" y1="145" x2="700" y2="145" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr2)"/>
+      <text x="660" y="133" text-anchor="middle" fill="#fbbf24" font-size="9" font-weight="600">2 · proxied to :8000</text>
+
+      <!-- Response path -->
+      <line x1="700" y1="162" x2="620" y2="162" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arr2-back)" opacity="0.6"/>
+      <line x1="460" y1="162" x2="160" y2="162" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arr2-back)" opacity="0.6"/>
+
+      <text x="10" y="248" fill="#64748b" font-size="10">
+        Phase 2: Gateway queries registry at startup → builds its backend list. Agent connects only to :3000 (fixed). Agent never sees the registry or :8000.
+      </text>
+    </svg>
+  </div>
+
+  <!-- ───────────── VALIDATION ───────────── -->
+  <div class="validation">
+    <h2>Service Health</h2>
+    <div class="service-grid">
+      <div class="service-card" id="card-registry">
+        <div class="label">MCP Registry</div>
+        <div class="url">http://localhost:8080/v0/servers</div>
+        <div class="status-line">
+          <div class="dot" id="dot-registry"></div>
+          <span id="status-registry">Not checked</span>
+        </div>
+      </div>
+      <div class="service-card" id="card-mcp">
+        <div class="label">Weather MCP Server</div>
+        <div class="url">http://localhost:8000/mcp</div>
+        <div class="status-line">
+          <div class="dot" id="dot-mcp"></div>
+          <span id="status-mcp">Not checked</span>
+        </div>
+      </div>
+      <div class="service-card phase2-card phase-hidden" id="card-gateway">
+        <div class="label">agentgateway</div>
+        <div class="url">http://localhost:3000/mcp</div>
+        <div class="status-line">
+          <div class="dot" id="dot-gateway"></div>
+          <span id="status-gateway">Not checked</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="check-btn" id="check-btn" onclick="checkAll()">Check Phase 1</button>
+
+    <div class="registry-result" id="registry-result">
+      <div style="color:var(--muted);margin-bottom:0.5rem;font-size:0.75rem;">Registry response — first server entry:</div>
+      <pre id="registry-json" style="white-space:pre-wrap;word-break:break-all;"></pre>
+    </div>
+  </div>
+
+  <!-- ───────────── COMMANDS ───────────── -->
+  <div class="commands">
+    <h2>Run the demo</h2>
+
+    <div id="cmds-p1">
+      <div class="cmd-row">
+        <div class="cmd-label">Phase 1 (full)</div>
+        <code onclick="copyCmd(this)">./scripts/run_phase1.sh</code>
+        <span class="copied" id="cp0"></span>
+      </div>
+      <div class="cmd-row">
+        <div class="cmd-label">Registry only</div>
+        <code onclick="copyCmd(this)">python3 registry/server.py</code>
+        <span class="copied" id="cp1"></span>
+      </div>
+      <div class="cmd-row">
+        <div class="cmd-label">MCP server</div>
+        <code onclick="copyCmd(this)">cd mcp_server && uv run python -m weather_mcp.server</code>
+        <span class="copied" id="cp2"></span>
+      </div>
+      <div class="cmd-row">
+        <div class="cmd-label">Agent</div>
+        <code onclick="copyCmd(this)">cd agent && uv run python -m weather_agent.main</code>
+        <span class="copied" id="cp3"></span>
+      </div>
+    </div>
+
+    <div id="cmds-p2" class="phase-hidden">
+      <div class="cmd-row">
+        <div class="cmd-label">Phase 2 (full)</div>
+        <code onclick="copyCmd(this)">./scripts/run_phase2.sh</code>
+        <span class="copied" id="cp4"></span>
+      </div>
+      <div class="cmd-row">
+        <div class="cmd-label">Install gateway</div>
+        <code onclick="copyCmd(this)">curl -sL https://agentgateway.dev/install | bash</code>
+        <span class="copied" id="cp5"></span>
+      </div>
+      <div class="cmd-row">
+        <div class="cmd-label">Run gateway</div>
+        <code onclick="copyCmd(this)">agentgateway --config gateway/config.yaml</code>
+        <span class="copied" id="cp6"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPhase = 1;
+
+    function switchPhase(p) {
+      currentPhase = p;
+      document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i + 1 === p));
+      document.getElementById('diagram-p1').classList.toggle('phase-hidden', p !== 1);
+      document.getElementById('diagram-p2').classList.toggle('phase-hidden', p !== 2);
+      document.getElementById('cmds-p1').classList.toggle('phase-hidden', p !== 1);
+      document.getElementById('cmds-p2').classList.toggle('phase-hidden', p !== 2);
+      document.querySelectorAll('.phase2-card').forEach(el => el.classList.toggle('phase-hidden', p !== 2));
+      document.getElementById('check-btn').textContent = `Check Phase ${p}`;
+      // Reset status
+      ['registry','mcp','gateway'].forEach(svc => {
+        setStatus(svc, null, 'Not checked');
+      });
+      document.getElementById('registry-result').classList.remove('visible');
+    }
+
+    function setStatus(svc, ok, msg) {
+      const dot = document.getElementById(`dot-${svc}`);
+      const txt = document.getElementById(`status-${svc}`);
+      dot.className = 'dot' + (ok === null ? '' : ok ? ' up' : ' down');
+      if (ok === 'checking') dot.className = 'dot checking';
+      txt.textContent = msg;
+    }
+
+    async function checkRegistry() {
+      setStatus('registry', 'checking', 'Checking…');
+      try {
+        const res = await fetch('http://localhost:8080/v0/servers',
+          { signal: AbortSignal.timeout(5000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const servers = Array.isArray(data) ? data : (data.servers || []);
+        const count = servers.length;
+        setStatus('registry', true, `Up · ${count} server${count !== 1 ? 's' : ''} registered`);
+        const first = servers[0];
+        if (first) {
+          const srv = first?.server || first;
+          document.getElementById('registry-result').classList.add('visible');
+          // Highlight the resolved remote URL prominently
+          const remoteUrl = srv?.remotes?.[0]?.url ?? '(no remotes)';
+          document.getElementById('registry-json').innerHTML =
+            `<span style="color:var(--yellow);font-weight:700">resolved URL → ${remoteUrl}</span>\n\n` +
+            JSON.stringify(srv, null, 2)
+              .replace(/("remotes")/g, '<span style="color:var(--yellow)">$1</span>')
+              .replace(/"(http[^"]+)"/g, '"<span style="color:var(--green)">$1</span>"');
+        }
+      } catch (e) {
+        const msg = e.name === 'TypeError'
+          ? 'Not reachable — is the registry running? (python3 registry/server.py)'
+          : e.message;
+        setStatus('registry', false, `Down · ${msg}`);
+      }
+    }
+
+    // Check /health (plain GET, no MCP protocol) — avoids SSE stream issues in the browser.
+    // lenient=true: any HTTP response (even 404) counts as "up"; only a network error = down.
+    async function checkService(port, svcId, label, lenient = false) {
+      setStatus(svcId, 'checking', 'Checking…');
+      const url = `http://localhost:${port}/health`;
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (!lenient && !res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json().catch(() => ({}));
+        const detail = data.tools ? ` · tools: [${data.tools.join(', ')}]` : '';
+        setStatus(svcId, true, `Up${detail}`);
+      } catch (e) {
+        if (e.name === 'TypeError') {
+          setStatus(svcId, false, `Down — ${label} not reachable`);
+        } else if (lenient) {
+          // Got an HTTP error response — server is up but /health doesn't exist
+          setStatus(svcId, true, `Up (port responded)`);
+        } else {
+          setStatus(svcId, false, `Down · ${e.message}`);
+        }
+      }
+    }
+
+    async function checkAll() {
+      const btn = document.getElementById('check-btn');
+      btn.disabled = true;
+      btn.textContent = 'Checking…';
+      const checks = [
+        checkRegistry(),
+        checkService(8000, 'mcp', 'the MCP server (cd mcp_server && uv run python -m weather_mcp.server)'),
+      ];
+      if (currentPhase === 2) {
+        // Gateway: lenient=true because agentgateway may not expose /health — any HTTP response means up.
+        checks.push(checkService(3000, 'gateway', 'agentgateway (run_phase2.sh starts it)', true));
+      }
+      await Promise.all(checks);
+      btn.disabled = false;
+      btn.textContent = `Check Phase ${currentPhase}`;
+    }
+
+    function copyCmd(el) {
+      navigator.clipboard?.writeText(el.textContent).then(() => {
+        const id = el.nextElementSibling?.id;
+        if (id) {
+          const span = document.getElementById(id);
+          span.textContent = '✓ copied';
+          setTimeout(() => { span.textContent = ''; }, 1500);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
