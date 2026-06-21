@@ -4,6 +4,7 @@ from typing import Annotated
 
 import httpx
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,12 @@ if __name__ == "__main__":
             else:
                 await self.app(scope, receive, send)
 
-    mcp_asgi = mcp.streamable_http_app()
+    # Disable DNS rebinding protection — agentgateway strips the port from the
+    # Host header when proxying (sends "localhost" instead of "localhost:8000"),
+    # which the default allowed_hosts pattern "localhost:*" doesn't match.
+    mcp_asgi = mcp.streamable_http_app(
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    )
     app = CORSMiddleware(
         HealthMiddleware(mcp_asgi),
         allow_origins=["*"],

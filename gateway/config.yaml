@@ -1,0 +1,22 @@
+# Auto-generated from MCP registry at http://localhost:8080
+# Do not edit manually — regenerate with scripts/gen_gateway_config.py
+
+binds:
+  - port: 3000
+    listeners:
+      - routes:
+          - policies:
+              cors:
+                allowOrigins:
+                  - "*"
+                allowHeaders:
+                  - mcp-protocol-version
+                  - content-type
+                  - cache-control
+            backends:
+              - mcp:
+                  targets:
+                    - name: io-example-weather-mcp
+                      mcp:
+                        host: http://localhost:8000/mcp
+
